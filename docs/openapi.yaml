@@ -1,0 +1,800 @@
+openapi: 3.0.3
+info:
+  title: 备菜助手 API
+  description: 备菜助手后端接口规范
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: 本地开发环境
+
+paths:
+  /health:
+    get:
+      summary: 健康检查
+      operationId: healthCheck
+      responses:
+        "200":
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  status: healthy
+                  version: "1.0.0"
+                  env: dev
+
+  /home/plans:
+    get:
+      summary: 获取食谱计划
+      operationId: getHomePlans
+      tags:
+        - 首页
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  groups:
+                    - date: "2026-06-09"
+                      date_label: "今天 06/09"
+                      items:
+                        - plan_id: 1
+                          recipe_id: 1
+                          recipe_name: "番茄炒蛋"
+                          recipe_img_url: "https://example.com/img/tomato-egg.jpg"
+                          meal_type: 2
+                          meal_label: "午饭"
+
+  /home/expiring:
+    get:
+      summary: 获取临期食材提醒
+      operationId: getExpiringFoods
+      tags:
+        - 首页
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  items:
+                    - user_food_id: 1
+                      food_name: "番茄"
+                      food_emoji: "🍅"
+                      num: 500.0
+                      unit: 1
+                      unit_label: "g"
+                      save_type: 1
+                      save_type_label: "冷藏"
+                      expire_date: "2026-06-11"
+                      remain_days: 2
+                      is_urgent: true
+
+  /recipes:
+    get:
+      summary: 获取菜谱列表
+      operationId: listRecipes
+      tags:
+        - 菜谱
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: integer
+          description: 分类筛选
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: 菜名模糊搜索
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+          description: 页码
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: 每页数量
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  total: 50
+                  page: 1
+                  page_size: 10
+                  items:
+                    - recipe_id: 1
+                      recipe_name: "番茄炒蛋"
+                      category: 1
+                      category_label: "家常菜"
+                      difficulty: 1
+                      difficulty_label: "简单"
+                      cook_time: "15分钟"
+                      source_type: 1
+                      source_type_label: "预设"
+                      recipe_img_url: "https://example.com/img/tomato-egg.jpg"
+
+    post:
+      summary: 新增自建菜谱
+      operationId: createRecipe
+      tags:
+        - 菜谱
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeCreateRequest"
+            example:
+              recipe_name: "红烧排骨"
+              category: 1
+              difficulty: 2
+              cook_time: "45分钟"
+              recipe_img_url: "https://example.com/img/pork-ribs.jpg"
+              foods:
+                - food_id: 5
+                  num: 500.0
+                  unit: 1
+                - food_id: 6
+                  num: 20.0
+                  unit: 1
+              steps:
+                - step_sort: 1
+                  step_content: "排骨洗净焯水，捞出沥干"
+                - step_sort: 2
+                  step_content: "锅中放油，加入冰糖炒糖色"
+                - step_sort: 3
+                  step_content: "放入排骨翻炒上色，加调料炖煮"
+      responses:
+        "200":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "菜谱创建成功"
+                data:
+                  recipe_id: 10
+
+  /recipes/{recipe_id}:
+    get:
+      summary: 获取菜谱详情
+      operationId: getRecipeDetail
+      tags:
+        - 菜谱
+      parameters:
+        - name: recipe_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 菜谱 ID
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  recipe_id: 1
+                  recipe_name: "番茄炒蛋"
+                  category: 1
+                  category_label: "家常菜"
+                  difficulty: 1
+                  difficulty_label: "简单"
+                  cook_time: "15分钟"
+                  source_type: 1
+                  source_type_label: "预设"
+                  recipe_img_url: "https://example.com/img/tomato-egg.jpg"
+                  created_at: "2026-06-08T10:00:00"
+                  updated_at: "2026-06-08T10:00:00"
+                  foods:
+                    - food_id: 1
+                      food_name: "番茄"
+                      food_emoji: "🍅"
+                      num: 200.0
+                      unit: 1
+                      unit_label: "g"
+                    - food_id: 2
+                      food_name: "鸡蛋"
+                      food_emoji: "🥚"
+                      num: 3.0
+                      unit: 3
+                      unit_label: "个"
+                  steps:
+                    - step_sort: 1
+                      step_content: "番茄洗净切块，鸡蛋打散备用"
+                    - step_sort: 2
+                      step_content: "热锅凉油，倒入蛋液炒至凝固盛出"
+                    - step_sort: 3
+                      step_content: "锅中留底油，放入番茄翻炒出汁"
+                    - step_sort: 4
+                      step_content: "倒入炒好的鸡蛋，加盐调味翻炒均匀"
+
+    put:
+      summary: 编辑自建菜谱
+      operationId: updateRecipe
+      tags:
+        - 菜谱
+      parameters:
+        - name: recipe_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 菜谱 ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeCreateRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "菜谱更新成功"
+                data:
+                  recipe_id: 10
+
+    delete:
+      summary: 删除自建菜谱
+      operationId: deleteRecipe
+      tags:
+        - 菜谱
+      parameters:
+        - name: recipe_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 菜谱 ID
+      responses:
+        "200":
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "菜谱删除成功"
+                data: null
+
+  /upload/image:
+    post:
+      summary: 上传图片
+      operationId: uploadImage
+      tags:
+        - 文件上传
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 图片文件
+                biz_type:
+                  type: string
+                  description: 业务类型
+      responses:
+        "200":
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "上传成功"
+                data:
+                  url: "https://example.com/upload/recipe/20260609/abc123.jpg"
+
+  /plans:
+    get:
+      summary: 获取准备清单
+      operationId: getPlans
+      tags:
+        - 准备清单
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  recipes:
+                    - plan_id: 1
+                      recipe_id: 1
+                      recipe_name: "番茄炒蛋"
+                      recipe_img_url: "https://example.com/img/tomato-egg.jpg"
+                      cook_date: "2026-06-09"
+                      meal_type: 2
+                      meal_label: "午饭"
+                  shopping_list:
+                    - food_id: 1
+                      food_name: "番茄"
+                      food_emoji: "🍅"
+                      num: 200.0
+                      unit: 1
+                      unit_label: "g"
+
+    post:
+      summary: 添加菜品至准备清单
+      operationId: addPlan
+      tags:
+        - 准备清单
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanCreateRequest"
+            example:
+              recipe_id: 1
+              cook_date: "2026-06-09"
+              meal_type: 2
+      responses:
+        "200":
+          description: 添加成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "添加成功"
+                data:
+                  plan_id: 5
+
+    delete:
+      summary: 清空准备清单
+      operationId: clearPlans
+      tags:
+        - 准备清单
+      responses:
+        "200":
+          description: 清空成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "清空成功"
+                data: null
+
+  /plans/{plan_id}:
+    delete:
+      summary: 移除准备清单菜品
+      operationId: removePlan
+      tags:
+        - 准备清单
+      parameters:
+        - name: plan_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 计划 ID
+      responses:
+        "200":
+          description: 移除成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "移除成功"
+                data:
+                  shopping_list: []
+
+  /plans/confirm:
+    post:
+      summary: 确认采购完成
+      operationId: confirmPurchase
+      tags:
+        - 准备清单
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseConfirmRequest"
+            example:
+              items:
+                - food_id: 1
+                  num: 200.0
+                  unit: 1
+                  save_type: 1
+                  buy_date: "2026-06-09"
+                - food_id: 2
+                  num: 3.0
+                  unit: 3
+                  save_type: 1
+                  buy_date: "2026-06-09"
+      responses:
+        "200":
+          description: 采购完成
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "采购完成"
+                data:
+                  added_count: 2
+
+  /user-foods:
+    get:
+      summary: 获取用户食材列表
+      operationId: listUserFoods
+      tags:
+        - 我的食材
+      parameters:
+        - name: save_type
+          in: query
+          schema:
+            type: integer
+          description: 按保存方式筛选
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  groups:
+                    - save_type: 1
+                      save_type_label: "冷藏"
+                      items:
+                        - user_food_id: 1
+                          food_id: 1
+                          food_name: "番茄"
+                          food_emoji: "🍅"
+                          num: 500.0
+                          unit: 1
+                          unit_label: "g"
+                          save_type: 1
+                          save_type_label: "冷藏"
+                          buy_date: "2026-06-09"
+                          expire_date: "2026-06-16"
+                          remain_days: 7
+                          is_urgent: false
+
+    post:
+      summary: 新增用户食材
+      operationId: createUserFood
+      tags:
+        - 我的食材
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserFoodCreateRequest"
+            example:
+              food_id: 1
+              num: 500.0
+              unit: 1
+              save_type: 1
+              buy_date: "2026-06-09"
+      responses:
+        "200":
+          description: 添加成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "添加成功"
+                data:
+                  user_food_id: 10
+                  expire_date: "2026-06-16"
+
+  /user-foods/{user_food_id}:
+    put:
+      summary: 编辑用户食材
+      operationId: updateUserFood
+      tags:
+        - 我的食材
+      parameters:
+        - name: user_food_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 用户食材 ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserFoodCreateRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "更新成功"
+                data:
+                  user_food_id: 10
+                  expire_date: "2026-12-09"
+
+    delete:
+      summary: 删除用户食材
+      operationId: deleteUserFood
+      tags:
+        - 我的食材
+      parameters:
+        - name: user_food_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 用户食材 ID
+      responses:
+        "200":
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: "删除成功"
+                data: null
+
+  /foods/search:
+    get:
+      summary: 预设食材联想搜索
+      operationId: searchFoods
+      tags:
+        - 预设食材
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 搜索关键词
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: 返回数量上限
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaseResponse"
+              example:
+                code: 200
+                msg: success
+                data:
+                  items:
+                    - food_id: 1
+                      food_name: "番茄"
+                      food_emoji: "🍅"
+                      cold_days: 7
+                      freeze_days: 30
+                      normal_days: 3
+                      default_save_type: 1
+                      default_save_type_label: "冷藏"
+
+components:
+  schemas:
+    BaseResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          description: 业务状态码
+        msg:
+          type: string
+          description: 响应消息
+        data:
+          type: object
+          nullable: true
+          description: 响应数据
+      required:
+        - code
+        - msg
+        - data
+
+    PageResponse:
+      allOf:
+        - $ref: "#/components/schemas/BaseResponse"
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                total:
+                  type: integer
+                  description: 总数
+                page:
+                  type: integer
+                  description: 当前页码
+                page_size:
+                  type: integer
+                  description: 每页数量
+                items:
+                  type: array
+                  description: 数据列表
+
+    RecipeCreateRequest:
+      type: object
+      properties:
+        recipe_name:
+          type: string
+          description: 菜名
+        category:
+          type: integer
+          description: 分类
+        difficulty:
+          type: integer
+          description: 难度
+        cook_time:
+          type: string
+          description: 烹饪时长
+        recipe_img_url:
+          type: string
+          nullable: true
+          description: 菜谱图片 URL
+        foods:
+          type: array
+          items:
+            type: object
+            properties:
+              food_id:
+                type: integer
+              num:
+                type: number
+                format: decimal
+              unit:
+                type: integer
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              step_sort:
+                type: integer
+              step_content:
+                type: string
+      required:
+        - recipe_name
+        - category
+        - difficulty
+        - cook_time
+        - foods
+        - steps
+
+    PlanCreateRequest:
+      type: object
+      properties:
+        recipe_id:
+          type: integer
+          description: 菜谱 ID
+        cook_date:
+          type: string
+          format: date
+          description: 制作日期
+        meal_type:
+          type: integer
+          description: 餐次
+      required:
+        - recipe_id
+        - cook_date
+        - meal_type
+
+    PurchaseConfirmRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              food_id:
+                type: integer
+              num:
+                type: number
+                format: decimal
+              unit:
+                type: integer
+              save_type:
+                type: integer
+              buy_date:
+                type: string
+                format: date
+      required:
+        - items
+
+    UserFoodCreateRequest:
+      type: object
+      properties:
+        food_id:
+          type: integer
+          description: 食材 ID
+        num:
+          type: number
+          format: decimal
+          description: 用量
+        unit:
+          type: integer
+          description: 单位
+        save_type:
+          type: integer
+          description: 保存方式
+        buy_date:
+          type: string
+          format: date
+          description: 购买日期
+      required:
+        - food_id
+        - num
+        - unit
+        - save_type
+        - buy_date

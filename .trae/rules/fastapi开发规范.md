@@ -165,7 +165,7 @@ description: FastAPI 后端开发规范
 
 - 废弃接口标记 deprecated=True，只下线不删除
 
-### 8\.8 安全与性能强制约束
+### 8.8 安全与性能强制约束
 
 - 禁止循环查库、嵌套查询，批量数据统一聚合
 
@@ -174,3 +174,152 @@ description: FastAPI 后端开发规范
 - 跨域精细化配置，禁止全局放行
 
 - 耗时接口必须加超时控制，长任务异步处理
+
+## 9. 异步接口开发规范
+
+### 9.1 异步接口实现标准
+
+- **所有路由处理函数必须使用 async def 声明**，禁止在路由层使用同步函数
+
+- **Service 层优先使用 async def**，涉及 I/O 操作（数据库、网络请求、文件读写）的函数必须异步化
+
+- **纯 CPU 计算且无 I/O 的 Service 方法可使用同步 def**，但需在路由层通过 asyncio.to_thread 或 run_in_executor 调用
+
+- **数据库操作必须使用异步 ORM（如 SQLAlchemy async）或异步驱动**，禁止在异步函数中直接使用同步数据库连接
+
+### 9.2 FastAPI 异步特性最佳实践
+
+- **路由层标准写法**：
+
+  ```python
+  @router.get("/items", summary="获取列表")
+  async def list_items(query: ItemQuery) -> BaseResponse[ItemListResponse]:
+      result = await ItemService.list_items(query)
+      return BaseResponse.success(data=result)
+  ```
+
+- **Service 层异步调用链**：
+
+  ```python
+  class ItemService:
+      @classmethod
+      async def list_items(cls, query: ItemQuery) -> ItemListResponse:
+          async with async_session() as session:
+              result = await session.execute(select(Item))
+              items = result.scalars().all()
+              return ItemListResponse(...)
+  ```
+
+- **并发查询使用 asyncio.gather**：
+
+  ```python
+  recipe, foods, steps = await asyncio.gather(
+      RecipeService.get_recipe(recipe_id),
+      RecipeService.get_foods(recipe_id),
+      RecipeService.get_steps(recipe_id),
+  )
+  ```
+
+- **后台任务使用 BackgroundTasks**：
+
+  ```python
+  async def create_item(request: ItemCreate, background_tasks: BackgroundTasks) -> BaseResponse:
+      item = await ItemService.create(request)
+      background_tasks.add_task(_send_notification, item.id)
+      return BaseResponse.success(data=item)
+  ```
+
+### 9.3 异步与同步接口区分标识
+
+- **路由层**：所有接口统一使用 `async def`，不区分标识
+
+- **Service 层**：异步方法命名不加特殊前缀，与同步方法保持一致；纯同步工具方法使用 `_sync` 后缀或放入独立 sync_utils 模块
+
+- **第三方库调用**：同步阻塞库（如 requests、PIL）必须通过 `asyncio.to_thread()` 或 `loop.run_in_executor()` 包装
+
+  ```python
+  import asyncio
+
+  def _sync_process_image(image_path: str) -> bytes:
+      # PIL 同步处理
+      ...
+
+  async def process_image(image_path: str) -> bytes:
+      return await asyncio.to_thread(_sync_process_image, image_path)
+  ```
+
+### 9.4 异步操作错误处理机制
+
+- **异步异常必须使用 try/except 精准捕获**，禁止裸 except
+
+- **数据库事务异常使用 async with session.begin() 自动管理回滚**
+
+  ```python
+  async with async_session() as session:
+      async with session.begin():
+          session.add(entity)
+          # 异常自动回滚
+  ```
+
+- **超时控制使用 asyncio.wait_for 或 async_timeout**
+
+  ```python
+  try:
+      result = await asyncio.wait_for(
+          external_api.call(), timeout=5.0
+      )
+  except asyncio.TimeoutError:
+      raise BusinessException("外部服务调用超时")
+  ```
+
+- **并发任务异常处理**：使用 `return_exceptions=True` 捕获 gather 中的单个任务异常
+
+  ```python
+  results = await asyncio.gather(
+      task1(), task2(), task3(),
+      return_exceptions=True
+  )
+  for result in results:
+      if isinstance(result, Exception):
+          logger.error(f"Task failed: {result}")
+  ```
+
+- **全局异步异常拦截**：在 main.py 中配置统一的 async exception_handler
+
+  ```python
+  @app.exception_handler(Exception)
+  async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+      logger.error(f"Unhandled exception: {exc}", exc_info=True)
+      return JSONResponse(
+          status_code=500,
+          content=BaseResponse.error(code=500, msg="系统内部错误").model_dump()
+      )
+  ```
+
+### 9.5 异步接口性能测试要求
+
+- **所有异步接口必须编写异步单元测试**，使用 pytest-asyncio 插件
+
+  ```python
+  import pytest
+
+  @pytest.mark.asyncio
+  async def test_list_items():
+      result = await ItemService.list_items(ItemQuery(page=1))
+      assert result.total >= 0
+  ```
+
+- **性能测试关注指标**：
+
+  | 指标 | 要求 |
+  |:---|:---|
+  | 并发连接数 | 单接口支持 ≥ 100 并发 |
+  | 响应时间 P99 | ≤ 500ms（简单查询）/ ≤ 2000ms（复杂聚合） |
+  | 吞吐量 | ≥ 500 RPS（纯内存操作）/ ≥ 100 RPS（含数据库） |
+  | 协程泄漏 | 零泄漏，使用 `asyncio.all_tasks()` 检测 |
+
+- **压力测试工具**：使用 locust 或 aiohttp 编写异步压测脚本，禁止使用同步压测工具（如 ab、siege）测试异步接口
+
+- **数据库连接池监控**：异步数据库连接池大小需根据并发量配置，推荐 `pool_size=10`, `max_overflow=20`
+
+- **异步阻塞检测**：开发阶段启用 `PYTHONASYNCIODEBUG=1` 检测阻塞调用，CI 流水线集成异步性能基准测试
